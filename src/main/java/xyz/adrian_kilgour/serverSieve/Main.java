@@ -1,4 +1,4 @@
-package xyz.adrian_kilgour.serverSieve;
+package xyz.adrian_kilgour.serversieve;
 
 import com.google.inject.Inject;
 import com.mojang.brigadier.arguments.StringArgumentType;

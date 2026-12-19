@@ -1,5 +1,5 @@
 config-version: 1
-
+# MiniMessage formatting supported
 list-header: "<gray>Available servers:"
 list-separator: "<gray>, "
 list-entry: "<hover:show_text:'<gray>Click to connect\n<gray>Players: <white><count>'><click:run_command:'/server <name>'><aqua><display></click></hover>"

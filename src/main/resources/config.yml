@@ -1,0 +1,31 @@
+config-version: 1
+
+# Define your roles. Each role creates permission: serversieve.role.<role>
+roles:
+  - player
+  - admin
+
+# Additional aliases for /server
+aliases:
+  - servers
+
+# Register direct shortcut commands (e.g., /lobby, /survival) respecting role rules
+register-server-shortcuts: false
+
+# If true, hide /server from players who have zero visible/joinable servers
+hide-command-if-no-access: false
+
+# Cooldown in seconds between /server switches (0 to disable)
+cooldown-seconds: 0
+
+# Applied automatically when a new server is detected from Velocity
+new-server-defaults:
+  player:
+    visible: false
+    join: false
+  admin:
+    visible: true
+    join: true
+
+# Autopopulated on boot and reload. Existing entries are not overwritten.
+servers: {}

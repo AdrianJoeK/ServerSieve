@@ -1,5 +1,6 @@
 config-version: 1
-# MiniMessage formatting supported
+
+# MiniMessage formatting supported throughout. Leave any message empty ("") to disable it.
 list-header: "<gray>Available servers:"
 list-separator: "<gray>, "
 list-entry: "<hover:show_text:'<gray>Click to connect\n<gray>Players: <white><count>'><click:run_command:'/server <name>'><aqua><display></click></hover>"
@@ -10,5 +11,4 @@ already-connected: "<yellow>You are already connected to <display>."
 connecting: "<gray>Connecting to <display>..."
 cooldown: "<red>Please wait <seconds>s before switching servers again."
 player-only: "<red>Only players can use this command."
-no-permission: "<red>You do not have permission to do that."
 reloaded: "<green>Configuration reloaded. Detected <count> servers."

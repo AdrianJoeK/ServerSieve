@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.plugin.Plugin;
 import com.velocitypowered.api.plugin.annotation.DataDirectory;
@@ -30,7 +31,14 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Plugin(id = "serversieve", name = "ServerSieve", version = "1.0.0")
+@Plugin(
+        id = "serversieve",
+        name = "ServerSieve",
+        version = "1.0.0",
+        description = "Simple Velocity /server replacement.",
+        url = "https://github.com/AdrianJoeK/ServerSieve",
+        authors = {"Adrian Joseph Kilgour"}
+)
 public class Main {
     static final String I = "serversieve";
     static final MiniMessage M = MiniMessage.miniMessage();
@@ -48,7 +56,7 @@ public class Main {
         this.d = d;
     }
 
-    @Subscribe
+    @Subscribe(priority = Short.MIN_VALUE)
     public void init(ProxyInitializeEvent e) throws IOException {
         load();
         sync();
@@ -64,12 +72,23 @@ public class Main {
                                 m.reload();
                                 sync();
                                 reg();
+                                prune(System.currentTimeMillis(), c.getLong("cooldown-seconds", 0L) * 1000L);
                                 msg(x.getSource(), "reloaded", Placeholder.unparsed("count", String.valueOf(p.getAllServers().size())));
                             } catch (IOException q) {
                                 l.error("Reload failed", q);
                             }
                             return 1;
                         }))));
+    }
+
+    @Subscribe
+    public void quit(DisconnectEvent e) {
+        if (c != null) prune(System.currentTimeMillis(), c.getLong("cooldown-seconds", 0L) * 1000L);
+    }
+
+    void prune(long e, long w) {
+        if (w <= 0) t.clear();
+        else t.values().removeIf(q -> e - q >= w);
     }
 
     void load() throws IOException {
@@ -94,7 +113,7 @@ public class Main {
         var f = c.getSection("new-server-defaults");
         if (f != null) r.addAll(f.getRoutesAsStrings(false));
         var a = new HashSet<String>();
-        for (var o : p.getAllServers()) {
+        for (var o : srv()) {
             var n = o.getServerInfo().getName();
             a.add(n);
             if (!c.contains(Route.from("servers", n))) {
@@ -113,6 +132,22 @@ public class Main {
         if (b) c.save();
     }
 
+    List<RegisteredServer> srv() {
+        var g = new HashMap<String, RegisteredServer>();
+        for (var o : p.getAllServers()) g.put(o.getServerInfo().getName(), o);
+        var v = new ArrayList<RegisteredServer>();
+        var x = c.getSection("servers");
+        if (x != null)
+            for (var n : x.getRoutesAsStrings(false)) {
+                var o = g.remove(n);
+                if (o != null) v.add(o);
+            }
+        g.values().stream()
+                .sorted(Comparator.comparing(o -> o.getServerInfo().getName(), String.CASE_INSENSITIVE_ORDER))
+                .forEach(v::add);
+        return v;
+    }
+
     void reg() {
         k.forEach(p.getCommandManager()::unregister);
         k.clear();
@@ -129,7 +164,7 @@ public class Main {
                         .then(BrigadierCommand.requiredArgumentBuilder("target", StringArgumentType.greedyString())
                                 .suggests((x, b) -> {
                                     if (x.getSource() instanceof Player u)
-                                        for (var o : p.getAllServers()) {
+                                        for (var o : srv()) {
                                             var n = o.getServerInfo().getName();
                                             if (vis(u, n) && n.toLowerCase(Locale.ROOT).startsWith(b.getRemainingLowerCase())) b.suggest(n);
                                         }
@@ -139,7 +174,7 @@ public class Main {
         k.add("server");
         Collections.addAll(k, a);
         if (c.getBoolean("register-server-shortcuts", false))
-            for (var o : p.getAllServers()) {
+            for (var o : srv()) {
                 var n = o.getServerInfo().getName();
                 var w = n.toLowerCase(Locale.ROOT);
                 if (!w.equals(I) && k.add(w))
@@ -170,7 +205,7 @@ public class Main {
         if (!(s instanceof Player u)) { msg(s, "player-only"); return; }
         var q = u.getCurrentServer().map(x -> x.getServerInfo().getName()).orElse("");
         var v = new ArrayList<Component>();
-        for (var o : p.getAllServers()) {
+        for (var o : srv()) {
             var n = o.getServerInfo().getName();
             if (!vis(u, n)) continue;
             var g = m.getString(n.equals(q) ? "list-entry-current" : "list-entry", "").replace("<name>", n);
@@ -197,8 +232,10 @@ public class Main {
             return;
         }
         var w = c.getLong("cooldown-seconds", 0L) * 1000L;
-        if (w > 0) {
-            var e = System.currentTimeMillis();
+        var j = w > 0 && !u.hasPermission(I + ".bypass.cooldown");
+        var e = System.currentTimeMillis();
+        if (j) {
+            prune(e, w);
             var b = t.get(u.getUniqueId());
             if (b != null && e - b < w) {
                 msg(u, "cooldown", Placeholder.unparsed("seconds", String.valueOf((w - (e - b) + 999) / 1000)));
@@ -207,10 +244,12 @@ public class Main {
             t.put(u.getUniqueId(), e);
         }
         msg(u, "connecting", y);
-        u.createConnectionRequest(o).fireAndForget();
+        var z = u.createConnectionRequest(o).connectWithIndication();
+        if (j) z.whenComplete((v, q) -> { if (!Boolean.TRUE.equals(v)) t.remove(u.getUniqueId(), e); });
     }
 
     void msg(CommandSource s, String f, TagResolver... r) {
-        s.sendMessage(M.deserialize(m.getString(f, ""), r));
+        var v = m.getString(f, "");
+        if (!v.isBlank()) s.sendMessage(M.deserialize(v, r));
     }
 }
